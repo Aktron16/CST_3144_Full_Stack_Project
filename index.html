@@ -5,7 +5,6 @@
         <title>Vue.js After-School Courses</title>
         <!-- Load Vue.js from a server (so no local file is needed) -->
         <script src="https://unpkg.com/vue@2.7.8/dist/vue.js"></script>
-        <script src="js/products.js"></script>
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.1/css/all.min.css">
         <link rel="stylesheet" href="css/style.css">
     </head>
@@ -20,8 +19,9 @@
                     id="searchBar"
                     type="text" 
                     v-model.trim="searchQuery" 
-                    placeholder="Search title, location...">
-                <button v-if="searchQuery" @click="searchQuery = ''" class="clearBtn" title="Clear search">
+                    @input="searchProducts"
+                    placeholder="Search title, teacher, location...">
+                <button v-if="searchQuery" @click="searchQuery = ''; searchProducts()" class="clearBtn" title="Clear search">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
@@ -40,6 +40,7 @@
                             <i v-bind:class="cartitem.image"></i>
                         </figure>
                         <h2 v-text="cartitem.title"></h2>
+                        <p class="teacherName" v-text="'Teacher: ' + getTeacher(cartitem.id)"></p>
                         <p v-text="'Price: $' + cartitem.price + ' x Quantity: ' + cartitem.quantity + ' = $' + (cartitem.price * cartitem.quantity).toFixed(2)"></p>
                         <button @click="removeFromCart(cartitem)">Remove from Cart</button>
                     </div>
@@ -103,6 +104,7 @@
                     <label for="sortOption">Sort By:</label>
                     <select v-model="sortOption">
                         <option value="title">Title</option>
+                        <option value="teacher">Teacher</option>
                         <option value="location">Location</option>
                         <option value="price">Price</option>
                         <option value="rating">Rating</option>
@@ -119,6 +121,7 @@
                         <i v-bind:class="product.image"></i>
                     </figure>
                     <h2 v-text="product.title"></h2>
+                    <p class="teacherName" v-text="'Teacher: ' + getTeacher(product.id)"></p>
                     <p v-text="product.description"></p>
                     <p v-text="product.location"></p>
                     <p v-text="'Price: $' + product.price"></p>
@@ -132,6 +135,7 @@
                         <span v-for="n in 5 - product.rating" class="far fa-star"></span>
                     </div>
                 </div>
+                <p class="noResults" v-if="searchedProducts.length === 0">No courses found!</p>
             </div>
         </main>
     </div>
@@ -144,6 +148,7 @@
                 sortOption: 'price', // Default sort option
                 sortOrder: 'asc', // Default sort order
                 searchQuery: '', // Search query state
+                foundIDs: [],
                 order: {
                     name: '',
                     phone: '',
@@ -156,7 +161,8 @@
                     sendGift: "Send as a gift",
                     noSendgift: "Do not send as a gift"
                 },
-                products: products,
+                products: [],
+                teachers: [],
                 states: {
                         DXB : 'Dubai',
                         SHR : 'Sharjah',
@@ -167,6 +173,23 @@
                         AUH : 'Abu Dhabi'
                 },
                 cart:[]// The shopping cart array
+            },
+            created: function() {
+                fetch('https://m01042658-cst3144backend.onrender.com/collection/products')
+                    .then(res => res.json())
+                    .then(json => {
+                        this.products = json;
+                    })
+                    .catch(err => console.error('Failed to load products:', err));
+
+                fetch('https://m01042658-cst3144backend.onrender.com/collection/teachers')
+                    .then(res => res.json())
+                    .then(json => {
+                        this.teachers = json;
+                    })
+                    .catch(err => console.error('Failed to load teachers:', err));
+
+                this.searchProducts();
             },
             methods: {
                 addToCart: function(product) {
@@ -200,10 +223,65 @@
                     this.showProduct = this.showProduct ? false : true;
                 },
                 submitForm: function() {
-                    alert('Order submitted by ' + this.order.name + '! Thank you for your purchase.');
+                    let courseIDs = [];
+                    for (let i = 0; i < this.cart.length; i++) {
+                        for (let q = 0; q < this.cart[i].quantity; q++) {
+                            courseIDs.push(this.cart[i].id);
+                        }
+                    }
+
+                    let newOrder = {
+                        name: this.order.name,
+                        phone: this.order.phone,
+                        address: this.order.address,
+                        city: this.order.city,
+                        state: this.order.state,
+                        zip: this.order.zip,
+                        gift: this.order.gift,
+                        method: this.order.method,
+                        courseIDs: courseIDs,
+                        availability: this.cartItemCount
+                    };
+
+                    fetch('https://m01042658-cst3144backend.onrender.com/collection/orders', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(newOrder)
+                    })
+                    .then(res => res.json())
+                    .then(() => {
+                        let updates = this.cart.map(cartItem => {
+                            let prod = this.products.find(p => p.id === cartItem.id);
+                            if (!prod || !prod._id) return Promise.resolve();
+                            let updatedStock = Math.max(0, prod.availableInventory - cartItem.quantity);
+                            prod.availableInventory = updatedStock;
+                            return fetch(`https://m01042658-cst3144backend.onrender.com/collection/products/${prod._id}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ availableInventory: updatedStock })
+                            });
+                        });
+                        return Promise.all(updates);
+                    })
+                    .then(() => {
+                        alert('Order submitted by ' + this.order.name + '! Thank you for your purchase.');
+                        this.cart = [];
+                        this.showProduct = true;
+                    })
+                    .catch(err => console.error('Checkout failed:', err));
+                },
+                searchProducts: function() {
+                    fetch(`https://m01042658-cst3144backend.onrender.com/search?q=${encodeURIComponent(this.searchQuery)}`)
+                        .then(res => res.json())
+                        .then(json => {
+                            this.foundIDs = json.map(item => item.id);
+                        })
+                        .catch(err => console.error('Search failed:', err));
                 },
                 isFormValid: function() {
-                    return this.order.name && this.order.phone;
+                    let nameIsValid = /^[A-Za-z ]+$/.test(this.order.name);
+                    let phoneIsValid = /^[0-9]+$/.test(this.order.phone);
+                    return nameIsValid && phoneIsValid;
                 },
                 canAddToCart: function(product) {
                     return product.availableInventory > this.cartCount(product.id);
@@ -211,6 +289,10 @@
                 cartCount: function(id) {
                     let item = this.cart.find(i => i.id === id);
                     return item ? item.quantity : 0;
+                },
+                getTeacher: function(courseId) {
+                    let teacher = this.teachers.find(t => (t.courses || []).includes(courseId));
+                    return teacher ? teacher.name : 'TBA';
                 }
             },
             computed: {
@@ -228,9 +310,9 @@
                     let sortOption = this.sortOption;
                     let sortOrder = this.sortOrder;
 
-                    function compare(a, b) {
-                        let valA = a[sortOption];
-                        let valB = b[sortOption];
+                    let compare = (a, b) => {
+                        let valA = sortOption === 'teacher' ? this.getTeacher(a.id) : a[sortOption];
+                        let valB = sortOption === 'teacher' ? this.getTeacher(b.id) : b[sortOption];
 
                         if (typeof valA === 'string') {
                             valA = valA.toLowerCase();
@@ -247,28 +329,17 @@
                     }
 
                     if (sortOrder === 'asc') {
-                        return this.products.sort(compare);
+                        return this.products.slice().sort(compare);
                     }
                     else {
-                        return this.products.sort(compare).reverse();
+                        return this.products.slice().sort(compare).reverse();
                     }
                 },
                 searchedProducts: function() {
-                    let query = (this.searchQuery || '').toLowerCase();
-
-                    if (!query) {
+                    if (!this.searchQuery) {
                         return this.sortedProducts;
                     }
-
-                    return this.sortedProducts.filter(function(product) {
-                        let title = (product.title || '').toLowerCase();
-                        let location = (product.location || '').toLowerCase();
-                        let description = (product.description || '').toLowerCase();
-
-                        return title.includes(query) || 
-                               location.includes(query) || 
-                               description.includes(query);
-                    });
+                    return this.sortedProducts.filter(product => this.foundIDs.includes(product.id));
                 }
             }
         });

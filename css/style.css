@@ -236,34 +236,42 @@ main {
     color: #555555;
 }
 
-/* 1. Description: flexes to keep all cards evenly aligned */
-#productPage .productCard p:nth-of-type(1) {
+.productCard p.teacherName,
+#checkoutPage .productCard p.teacherName {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #34495e;
+    margin: 0 0 8px 0;
+}
+
+/* 2. Description: flexes to keep all cards evenly aligned */
+#productPage .productCard p:nth-of-type(2) {
     flex-grow: 1;
 }
 
-/* 2. Course Location */
-#productPage .productCard p:nth-of-type(2) {
+/* 3. Course Location */
+#productPage .productCard p:nth-of-type(3) {
     font-size: 0.9rem;
     color: #4a5568;
     font-weight: 500;
 }
 
-#productPage .productCard p:nth-of-type(2)::before {
+#productPage .productCard p:nth-of-type(3)::before {
     content: "Location: ";
     font-weight: bold;
     color: #2c3e50;
 }
 
-/* 3. Course Fee / Price */
-#productPage .productCard p:nth-of-type(3) {
+/* 4. Course Fee / Price */
+#productPage .productCard p:nth-of-type(4) {
     font-weight: bold;
     font-size: 1.1rem;
     color: #27ae60;
     margin-top: 6px;
 }
 
-/* 4. Available Spaces / Inventory */
-#productPage .productCard p:nth-of-type(4) {
+/* 5. Available Spaces / Inventory */
+#productPage .productCard p:nth-of-type(5) {
     font-size: 0.9rem;
     color: #7f8c8d;
     margin-bottom: 10px;
@@ -309,6 +317,17 @@ main {
     color: #f39c12;
     margin-right: 2px;
     font-size: 0.95rem;
+}
+
+.noResults {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 30px 20px;
+    background-color: #ffffff;
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+    color: #64748b;
+    font-weight: bold;
 }
 
 /* --- Checkout Page --- */
@@ -430,7 +449,7 @@ main {
     font-size: 2.6rem;
 }
 
-#checkoutPage .productCard p {
+#checkoutPage .productCard p:not(.teacherName) {
     font-weight: bold;
     color: #27ae60;
     font-size: 1rem;
