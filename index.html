@@ -115,6 +115,11 @@
                         <option value="asc" selected>Ascending</option>
                         <option value="desc">Descending</option>
                     </select>
+                    <label for="teacherFilter">Teacher:</label>
+                    <select id="teacherFilter" v-model="selectedTeacher">
+                        <option value="all">All Teachers</option>
+                        <option v-for="teacher in teachers" :key="teacher.id" :value="teacher.id">{{ teacher.name }}</option>
+                    </select>
                 </div>
                 <div class="productCard" v-for="product in searchedProducts">
                     <figure class="imgWrapper">
@@ -127,8 +132,8 @@
                     <p v-text="'Price: $' + product.price"></p>
                     <p v-text="'Available: ' + (product.availableInventory - cartCount(product.id))"></p>
                     <button @click="addToCart(product)" v-bind:disabled="!canAddToCart(product)">Add to Cart</button>
-                    <span v-if="product.availableInventory - cartCount(product.id) < 5"> Only {{product.availableInventory - cartCount(product.id)}} left!</span>
-                    <span v-else-if="product.availableInventory === cartCount(product.id)"> Out of Stock</span>
+                    <span v-if="product.availableInventory === cartCount(product.id)"> Out of Stock</span>
+                    <span v-else-if="product.availableInventory - cartCount(product.id) < 5"> Only {{product.availableInventory - cartCount(product.id)}} left!</span>
                     <span v-else> In Stock</span>
                     <div>
                         <span v-for='n in product.rating' class="fas fa-star"></span>
@@ -148,6 +153,7 @@
                 sortOption: 'price', // Default sort option
                 sortOrder: 'asc', // Default sort order
                 searchQuery: '', // Search query state
+                selectedTeacher: 'all',
                 foundIDs: [],
                 order: {
                     name: '',
@@ -336,10 +342,18 @@
                     }
                 },
                 searchedProducts: function() {
-                    if (!this.searchQuery) {
-                        return this.sortedProducts;
+                    let results = !this.searchQuery
+                        ? this.sortedProducts
+                        : this.sortedProducts.filter(product => this.foundIDs.includes(product.id));
+
+                    if (this.selectedTeacher !== 'all') {
+                        let teacher = this.teachers.find(t => t.id === this.selectedTeacher);
+                        if (teacher) {
+                            results = results.filter(product => (teacher.courses || []).includes(product.id));
+                        }
                     }
-                    return this.sortedProducts.filter(product => this.foundIDs.includes(product.id));
+
+                    return results;
                 }
             }
         });
