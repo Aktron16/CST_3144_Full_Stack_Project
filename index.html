@@ -96,7 +96,7 @@
                     <p>Ship As Gift: {{order.gift}}</p>
                     <p>Shipping Method: {{order.method}}</p>
 
-                    <button id="submitForm" @click="submitForm()" v-bind:disabled="!isFormValid()">Submit Order</button>
+                    <button id="submitForm" @click="submitForm()" v-bind:disabled="!isFormValid() || isSubmitting || cartItemCount === 0">{{ isSubmitting ? 'Submitting...' : 'Submit Order' }}</button>
                 </div>
             </div>
             <div id="productPage" v-else>
@@ -155,6 +155,7 @@
                 searchQuery: '', // Search query state
                 selectedTeacher: 'all',
                 foundIDs: [],
+                isSubmitting: false,
                 order: {
                     name: '',
                     phone: '',
@@ -229,6 +230,9 @@
                     this.showProduct = this.showProduct ? false : true;
                 },
                 submitForm: function() {
+                    if (this.isSubmitting || this.cart.length === 0) return;
+                    this.isSubmitting = true;
+
                     let courseIDs = [];
                     for (let i = 0; i < this.cart.length; i++) {
                         for (let q = 0; q < this.cart[i].quantity; q++) {
@@ -254,7 +258,10 @@
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(newOrder)
                     })
-                    .then(res => res.json())
+                    .then(res => {
+                        if (!res.ok) throw new Error('Order request failed');
+                        return res.json();
+                    })
                     .then(() => {
                         let updates = this.cart.map(cartItem => {
                             let prod = this.products.find(p => p.id === cartItem.id);
@@ -274,7 +281,10 @@
                         this.cart = [];
                         this.showProduct = true;
                     })
-                    .catch(err => console.error('Checkout failed:', err));
+                    .catch(err => console.error('Checkout failed:', err))
+                    .finally(() => {
+                        this.isSubmitting = false;
+                    });
                 },
                 searchProducts: function() {
                     fetch(`https://m01042658-cst3144backend.onrender.com/search?q=${encodeURIComponent(this.searchQuery)}`)
